@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# Node (frontend/ 与 desktop/ 共用)
+node_modules/
+
+# 本地工作区与运行时产物
+.scratch/
+.playwright-mcp/
+
+# macOS
+.DS_Store

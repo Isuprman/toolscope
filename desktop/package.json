@@ -1,0 +1,19 @@
+{
+  "name": "toolscope-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ToolScope 桌面壳：按需拉起本地服务并加载 Web 看板",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "e2e": "TOOLSCOPE_E2E=1 electron .",
+    "dist": "echo TODO: electron-builder 打包配置待 Phase D 收口补齐"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

@@ -1,0 +1,445 @@
+/* ToolScope 看板 — 手写 CSS，中性专业风。
+   设计令牌集中在 :root 变量；禁紫渐变/玻璃拟态。 */
+
+:root {
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --border: #d9dcdf;
+  --text: #1f2429;
+  --text-muted: #6b737b;
+  --accent: #2563eb;
+  --accent-soft: #eaf1fd;
+  --warn: #b45309;
+  --danger-bg: #fdf2f2;
+  --danger-text: #991b1b;
+  --radius: 6px;
+  --shadow: 0 1px 2px rgba(31, 36, 41, 0.08);
+  font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
+
+#root,
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 顶栏 ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab {
+  border: none;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.tab:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.tab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* ---------- 总览卡片 ---------- */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.card.clickable {
+  cursor: pointer;
+}
+
+.card.clickable:hover {
+  border-color: var(--accent);
+}
+
+.card-label {
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.card-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.card-value.small {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card-value.warn {
+  color: var(--warn);
+}
+
+.scan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+
+.scan-note {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.section-title {
+  font-size: 15px;
+  margin: 24px 0 10px;
+}
+
+/* ---------- 类型条形（纯 CSS） ---------- */
+
+.kind-bars {
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.kind-bar-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.kind-name {
+  color: var(--text-muted);
+}
+
+.kind-track {
+  background: var(--bg);
+  border-radius: 3px;
+  height: 14px;
+  overflow: hidden;
+  display: block;
+}
+
+.kind-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+}
+
+.kind-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 工具列表 ---------- */
+
+.toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.search {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.search:focus,
+.select:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.kind-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.tool-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tool-table th,
+.tool-table td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tool-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  background: #fafbfc;
+}
+
+.tool-table tbody tr {
+  cursor: pointer;
+}
+
+.tool-table tbody tr:hover {
+  background: var(--accent-soft);
+}
+
+.tool-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.path {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+
+.pager-info {
+  color: var(--text-muted);
+}
+
+.view-hint {
+  color: var(--text-muted);
+  margin-top: 0;
+}
+
+.empty-hint,
+.loading {
+  color: var(--text-muted);
+  padding: 32px 0;
+  text-align: center;
+}
+
+.error-banner {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid #f3c8c8;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+
+/* ---------- kind 徽标 ---------- */
+
+.kind-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.kind-chip.kind-formula,
+.kind-chip.kind-cask {
+  background: #fff4e5;
+  border-color: #ecd3ae;
+  color: #8a5a00;
+}
+
+.kind-chip.kind-app {
+  background: #e8f0fe;
+  border-color: #c6dafc;
+  color: #1a56b8;
+}
+
+.kind-chip.kind-binary {
+  background: #e7f2ea;
+  border-color: #c2ddca;
+  color: #22633a;
+}
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 7px 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.btn.ghost:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.btn.ghost:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- 详情抽屉 ---------- */
+
+.drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 36, 41, 0.28);
+  z-index: 20;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 92vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -4px 0 16px rgba(31, 36, 41, 0.12);
+  z-index: 21;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.drawer-title {
+  margin: 0 0 8px;
+  font-size: 19px;
+  word-break: break-all;
+}
+
+.drawer-fields {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  row-gap: 12px;
+  column-gap: 12px;
+  margin: 0;
+}
+
+.drawer-fields dt {
+  color: var(--text-muted);
+}
+
+.drawer-fields dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.muted {
+  color: var(--text-muted);
+}
