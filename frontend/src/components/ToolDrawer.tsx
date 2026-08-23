@@ -52,20 +52,20 @@ export function ToolDrawer({
 
         <dl className="drawer-fields">
           <dt>版本</dt>
-          <dd>{detail.version ?? '—'}</dd>
+          <dd>{detail.version ?? '-'}</dd>
           <dt>路径</dt>
-          <dd className="mono">{detail.path ?? '—'}</dd>
+          <dd className="mono">{detail.path ?? '-'}</dd>
           <dt>来源 (origin)</dt>
-          <dd className="mono">{detail.origin ?? '—'}</dd>
+          <dd className="mono">{detail.origin ?? '-'}</dd>
           <dt>描述</dt>
-          <dd>{detail.description || '—'}</dd>
+          <dd>{detail.description || '-'}</dd>
           <dt>能力描述 (ai)</dt>
           <dd>{detail.ai_description || <span className="muted">未生成</span>}</dd>
           <dt>调用次数</dt>
           <dd>{u ? String(u.count) : '从未使用'}</dd>
           <dt>最近使用</dt>
           <dd>
-            {u ? `${relativeUsage(u.last_used)}（${formatTime(u.last_used)}）` : '—'}
+            {u ? `${relativeUsage(u.last_used)}（${formatTime(u.last_used)}）` : '-'}
           </dd>
           <dt>ID</dt>
           <dd className="mono">{String(detail.id)}</dd>

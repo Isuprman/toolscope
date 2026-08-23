@@ -31,9 +31,9 @@ export function ToolTable({
             <td>
               <span className={`kind-chip kind-${t.kind}`}>{t.kind}</span>
             </td>
-            <td>{t.version ?? '—'}</td>
-            <td className="mono path" title={t.path ?? ''}>{t.path ?? '—'}</td>
-            <td className="num">{t.usage ? String(t.usage.count) : '—'}</td>
+            <td>{t.version ?? '-'}</td>
+            <td className="mono path" title={t.path ?? ''}>{t.path ?? '-'}</td>
+            <td className="num">{t.usage ? String(t.usage.count) : '-'}</td>
             <td>{relativeUsage(t.usage?.last_used)}</td>
           </tr>
         ))}

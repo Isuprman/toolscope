@@ -110,6 +110,74 @@ def recent_usage_log(
     return [{"id": int(r["id"]), "name": r["name"], "ts": int(r["ts"])} for r in rows]
 
 
+TREND_DAYS = 30
+TOP_LIMIT = 20
+
+
+def usage_stats_overview(
+    conn: sqlite3.Connection,
+    *,
+    now: float | None = None,
+    top_limit: int = TOP_LIMIT,
+    trend_days: int = TREND_DAYS,
+) -> dict:
+    """使用统计聚合：概览四数 + Top 排行 + 最近 N 天每日趋势。
+
+    本地日界按 time.localtime 划分；now 可注入（测试确定性）。
+    """
+    now = time.time() if now is None else now
+    local = time.localtime(now)
+    today_start = time.mktime((local.tm_year, local.tm_mon, local.tm_mday,
+                               0, 0, 0, 0, 0, local.tm_isdst))
+    week_ago = now - 7 * DAY_SECONDS
+
+    total_events = conn.execute(
+        "SELECT COUNT(*) FROM usage_events").fetchone()[0]
+    today_events = conn.execute(
+        "SELECT COUNT(*) FROM usage_events WHERE ts >= ?",
+        (int(today_start),)).fetchone()[0]
+    active_7d = conn.execute(
+        "SELECT COUNT(DISTINCT name) FROM usage_events WHERE ts >= ?",
+        (int(week_ago),)).fetchone()[0]
+    never_used = conn.execute(
+        """
+        SELECT COUNT(*) FROM tools t
+        WHERE NOT EXISTS (SELECT 1 FROM usage_events u WHERE u.name = t.name)
+        """).fetchone()[0]
+
+    # 每日趋势：本地日界分桶，补齐无事件的日期为 0，最早在前
+    day_start = today_start - (trend_days - 1) * DAY_SECONDS
+    rows = conn.execute(
+        "SELECT ts FROM usage_events WHERE ts >= ?", (int(day_start),)
+    ).fetchall()
+    counts: dict[int, int] = {}
+    for r in rows:
+        day_ts = time.mktime((*time.localtime(r[0])[:3],
+                              0, 0, 0, 0, 0, -1))
+        counts[int(day_ts)] = counts.get(int(day_ts), 0) + 1
+    trend = [
+        {"day": int(day_start + i * DAY_SECONDS),
+         "count": counts.get(int(day_start + i * DAY_SECONDS), 0)}
+        for i in range(trend_days)
+    ]
+
+    top = [
+        {"name": name, "count": int(cnt), "last_used": int(last)}
+        for name, (cnt, last) in sorted(
+            usage_stats(conn).items(),
+            key=lambda kv: (-kv[1][0], -kv[1][1]),
+        )[:top_limit]
+    ]
+    return {
+        "total_events": int(total_events),
+        "today_events": int(today_events),
+        "active_7d": int(active_7d),
+        "never_used": int(never_used),
+        "top": top,
+        "trend": trend,
+    }
+
+
 def find_by_name(conn: sqlite3.Connection, name: str) -> Tool | None:
     """精确名称查找（大小写不敏感），多命中时取最早入库的一条。"""
     from .db import get_tool_by_id

@@ -57,6 +57,14 @@ def test_list_sort_recent_json_parses(home):
     assert json.loads(result.output)["total"] == 2
 
 
+def test_list_unused_days_excludes_recently_used(home):
+    """list --unused-days 与 Web Unused 视图同参：保留从未使用与过期条目。"""
+    result = runner.invoke(app, ["list", "--unused-days", "30", "--json"])
+    assert result.exit_code == 0
+    names = {i["name"] for i in json.loads(result.output)["items"]}
+    assert names == {"rg"}  # ffmpeg 刚用过被排除，rg 从未使用保留
+
+
 # ---------- --json Agent 契约 ----------
 
 def test_list_json_is_envelope(home):
@@ -135,6 +143,66 @@ def test_export_no_longer_stub(home, tmp_path):
     r = runner.invoke(app, ["export"])
     assert r.exit_code == 0
     assert "brew bundle" in r.stdout
+
+
+# ---------- config 命令组（与 Web 设置页同源） ----------
+
+def test_config_no_subcommand_shows_current(home, monkeypatch):
+    monkeypatch.delenv("TOOLSCOPE_LLM_API_KEY", raising=False)
+    r = runner.invoke(app, ["config"])
+    assert r.exit_code == 0
+    assert "deepseek" in r.stdout and "未配置" in r.stdout
+
+
+def test_config_set_provider_applies_defaults(home):
+    r = runner.invoke(app, ["config", "set", "provider", "zhipu"])
+    assert r.exit_code == 0
+    assert "glm-5.3" in r.stdout
+    r2 = runner.invoke(app, ["config", "show"])
+    assert "zhipu" in r2.stdout
+
+
+def test_config_set_unknown_provider_fails(home):
+    r = runner.invoke(app, ["config", "set", "provider", "no-such"])
+    assert r.exit_code == 1
+    assert "未知供应商" in r.stderr
+
+
+def test_config_set_api_key_masks_in_show(home):
+    r = runner.invoke(app, ["config", "set", "api-key", "sk-abcdef123456"])
+    assert r.exit_code == 0
+    assert "sk-abcdef123456" not in r.stdout  # 保存回执不回显全量
+    r2 = runner.invoke(app, ["config", "show"])
+    assert "sk-abc…3456" in r2.stdout
+    assert "sk-abcdef123456" not in r2.stdout
+
+
+def test_config_set_api_key_interactive_not_in_history(home):
+    """不带值时交互输入（CliRunner 以 input 模拟），免进 shell 历史。"""
+    r = runner.invoke(app, ["config", "set", "api-key"],
+                      input="sk-stdin987654\n")
+    assert r.exit_code == 0
+    from toolscope import config as config_mod
+    assert config_mod.get_api_key() == "sk-stdin987654"
+
+
+def test_config_clear_api_key(home):
+    runner.invoke(app, ["config", "set", "api-key", "sk-abcdef123456"])
+    r = runner.invoke(app, ["config", "set", "clear-api-key"])
+    assert r.exit_code == 0
+    from toolscope import config as config_mod
+    assert config_mod.get_api_key() is None
+
+
+def test_config_test_exit_codes(home, monkeypatch):
+    import toolscope.describe as describe_mod
+    monkeypatch.setattr(describe_mod, "test_connection", lambda: (True, "ok"))
+    assert runner.invoke(app, ["config", "test"]).exit_code == 0
+    monkeypatch.setattr(describe_mod, "test_connection",
+                        lambda: (False, "bad-detail"))
+    r = runner.invoke(app, ["config", "test"])
+    assert r.exit_code == 1
+    assert "bad-detail" in r.stdout
 
 
 # ---------- serve ----------

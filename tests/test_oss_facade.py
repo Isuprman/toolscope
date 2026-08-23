@@ -29,6 +29,9 @@ def _actual_cli_commands() -> set[str]:
     names = set()
     for cmd in app.registered_commands:
         names.add(cmd.name or cmd.callback.__name__.replace("_", "-"))
+    for group in app.registered_groups:  # 命令组（如 config）也是合法命令名
+        if group.name:
+            names.add(group.name)
     return names
 
 

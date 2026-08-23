@@ -17,11 +17,11 @@ ToolScope catalogs the GUI applications and CLI tools installed on your machine 
 - One-shot scan of six sources into SQLite at `~/.toolscope/toolscope.db`; re-scans UPSERT in place and preserve `first_seen`
 - Capability search across names, hand-written descriptions and AI-generated descriptions
 - Usage tracking through an idempotent zsh preexec hook (`usage.count`, `usage.last_used`) so you know what is actually dead
-- Local web dashboard (React + TypeScript, no UI framework): stats cards, searchable list, unused view, detail drawer
+- Local web dashboard (React + TypeScript, no UI framework): six views — overview cards, searchable tool list, unused view, usage statistics (Top 20 + 30-day trend), first-run guide and LLM settings — plus a ⌘K command palette and detail drawer
 - stdio MCP server with three tools for agent integration
 - Brewfile export for machine migration
 - `doctor` environment self-check
-- Optional one-line Chinese capability descriptions generated via any OpenAI-compatible endpoint (DeepSeek by default)
+- Optional one-line Chinese capability descriptions generated via any OpenAI-compatible endpoint; provider/model/key configured in the dashboard Settings tab or `toolscope config` (stored 0600 locally, no env vars needed)
 - Optional thin Electron shell wrapping the dashboard
 
 ## Quickstart
@@ -43,7 +43,7 @@ Listing commands print human-readable text by default and the JSON envelope `{"i
 | Command | What it does |
 |---|---|
 | `toolscope scan` | Scan all six sources, UPSERT into the DB, print per-source counts |
-| `toolscope list [--json]` | List every recorded tool |
+| `toolscope list [--json]` | List every recorded tool (`--kind` / `--sort` / `--unused-days` filters) |
 | `toolscope search QUERY [--json]` | Search across name / description / ai_description |
 | `toolscope info NAME [--json]` | Single-tool detail; exits non-zero when not found |
 | `toolscope serve [--host H] [--port P]` | Serve API + dashboard, port 8421 by default |
@@ -53,7 +53,8 @@ Listing commands print human-readable text by default and the JSON envelope `{"i
 | `toolscope hook-install` | Install the snippet into `~/.zshrc`; idempotent, safe to re-run |
 | `toolscope export [--out FILE] [--json]` | Emit a Brewfile (casks + formulae sections) |
 | `toolscope doctor [--json]` | Environment check: source managers, frontend build, DB health |
-| `toolscope describe` | Optional LLM pass filling blank ai_description; exits 2 with setup guidance when no API key |
+| `toolscope config` | Show LLM settings (masked key); subcommands `config set provider/base-url/model/api-key/clear-api-key` and `config test` |
+| `toolscope describe` | Optional LLM pass filling blank ai_description; reads settings from `config` (or env vars); exits 2 with setup guidance when no API key |
 
 Usage tracking:
 
@@ -80,6 +81,8 @@ toolscope search video --json
 toolscope info ffmpeg --json
 toolscope stats --json
 ```
+
+**HTTP API.** `toolscope serve` exposes the same data over JSON on `127.0.0.1:8421`, all list endpoints returning the envelope above: `/api/tools`, `/api/tools/{id}`, `/api/search?q=`, `/api/stats`, `/api/usage/log`, `/api/usage/stats`, `/api/export` (Brewfile download), `/api/doctor`, `/api/hook/snippet`, and `POST /api/scan`. LLM settings are manageable from agents too: `GET/PUT /api/settings`, `GET /api/settings/providers`, `POST /api/settings/test`. API keys are only ever returned masked, never in full.
 
 **MCP.** Install the extra first: `pipx install "toolscope[mcp]"`. Then register the server with your client — Claude Code style `mcpServers` config:
 
@@ -147,8 +150,9 @@ pipx install toolscope            # 需 MCP 时：pipx install "toolscope[mcp]"
 toolscope scan                    # 全量扫描六来源，输出各来源计数；缺失来源计 0 跳过
 toolscope search 视频 --json      # 能力搜索：跨名称与描述匹配，支持中文关键词
 toolscope serve                   # 浏览器打开 http://127.0.0.1:8421 看板
+toolscope config                  # 可选：配置 LLM 供应商/模型/Key（看板「设置」页签同源，Key 打码 0600 存储）
 toolscope hook-install            # 可选：安装 zsh 钩子记录使用度（幂等）
 toolscope export --out Brewfile   # 迁移新机时配合 brew bundle 还原环境
 ```
 
-AI Agent 接入见上文 [For AI Agents](#for-ai-agents)：CLI 全部命令支持 `--json` 信封输出；或按 `mcpServers` 写法把 `toolscope mcp` 注册为 stdio MCP server（三工具：`search_tools` / `get_tool` / `machine_stats`）。许可证 MIT。
+看板含六个视图（概览 / 列表 / 未使用 / 使用统计 / 引导 / 设置）、⌘K 命令面板与详情抽屉。AI Agent 接入见上文 [For AI Agents](#for-ai-agents)：CLI 全部命令支持 `--json` 信封输出；HTTP API 覆盖同一数据面（`/api/tools`、`/api/search?q=`、`/api/usage/stats`、`/api/settings` 等）；或按 `mcpServers` 写法把 `toolscope mcp` 注册为 stdio MCP server（三工具：`search_tools` / `get_tool` / `machine_stats`）。许可证 MIT。

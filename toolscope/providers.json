@@ -1,0 +1,46 @@
+{
+  "providers": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "base_url": "https://api.deepseek.com/v1",
+      "default_model": "deepseek-v4-flash",
+      "models": ["deepseek-v4-flash", "deepseek-v4-pro"]
+    },
+    {
+      "id": "zhipu",
+      "name": "智谱 GLM",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4",
+      "default_model": "glm-5.3",
+      "models": ["glm-5.3", "glm-5.2"]
+    },
+    {
+      "id": "moonshot",
+      "name": "Kimi（月之暗面）",
+      "base_url": "https://api.moonshot.cn/v1",
+      "default_model": "kimi-k3",
+      "models": ["kimi-k3", "kimi-k2.6"]
+    },
+    {
+      "id": "dashscope",
+      "name": "通义千问（阿里云）",
+      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "default_model": "qwen3.8-max",
+      "models": ["qwen3.8-max", "qwen-plus", "qwen-turbo"]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "default_model": "gpt-5.6-luna",
+      "models": ["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol"]
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "default_model": "gemini-3.6-flash",
+      "models": ["gemini-3.6-flash", "gemini-3.7-flash"]
+    }
+  ]
+}

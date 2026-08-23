@@ -4,24 +4,22 @@
 OpenAI 兼容 chat/completions；超时或单批失败只记数不中断整体。
 整个产品在无 LLM 环境下必须完整可用——无 key 时仅提示配置方法并退出。
 
-环境变量：
-- TOOLSCOPE_LLM_BASE_URL  默认 https://api.deepseek.com/v1
-- TOOLSCOPE_LLM_API_KEY   必填才启用本功能
-- TOOLSCOPE_LLM_MODEL     默认 deepseek-chat
+配置来源（优先级从高到低，见 config.py）：
+1. generate 显式传参（测试注入）
+2. `toolscope config` / Web 设置页写入的本机配置（推荐，避免 key 进环境变量）
+3. TOOLSCOPE_LLM_API_KEY / TOOLSCOPE_LLM_BASE_URL / TOOLSCOPE_LLM_MODEL
 """
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 import time
 
 import httpx
 
+from . import config
 from .models import Tool
 
-DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
-DEFAULT_MODEL = "deepseek-chat"
 BATCH_SIZE = 20
 REQUEST_TIMEOUT = 30.0
 MAX_DESC_LEN = 15  # 一句话中文能力描述上限（字）
@@ -30,10 +28,14 @@ EXIT_CONFIG = 2  # spec §3：无 key 调 describe 的退出码
 
 _CONFIG_GUIDANCE = (
     "未配置 LLM API Key，describe 功能不可用（不影响其他功能）。\n"
-    "配置方法（OpenAI 兼容接口）：\n"
-    "  export TOOLSCOPE_LLM_API_KEY=你的Key\n"
-    "  export TOOLSCOPE_LLM_BASE_URL=https://api.deepseek.com/v1  # 可选，默认 DeepSeek\n"
-    "  export TOOLSCOPE_LLM_MODEL=deepseek-chat  # 可选，默认 deepseek-chat"
+    "配置方法（任选其一，均支持 OpenAI 兼容接口）：\n"
+    "  1）Web 设置页：打开看板「设置」页签，选供应商、模型并填写 Key；\n"
+    "  2）终端：toolscope config set provider deepseek && "
+    "toolscope config set api-key（交互式，不进 shell 历史）；\n"
+    "  3）环境变量（兼容旧用法）：\n"
+    "     export TOOLSCOPE_LLM_API_KEY=你的Key\n"
+    "     export TOOLSCOPE_LLM_BASE_URL=https://api.deepseek.com/v1  # 可选\n"
+    "     export TOOLSCOPE_LLM_MODEL=deepseek-v4-flash  # 可选"
 )
 
 
@@ -105,15 +107,16 @@ def generate(
 ) -> dict:
     """批量补齐空白条目的 ai_description，返回 {"updated", "failed_batches"}。
 
-    client 参数注入 httpx.Client（测试用 MockTransport）；缺省时自建，
-    此时才读取环境变量。任何一批失败（网络/HTTP/解析）都计入
-    failed_batches 并继续下一批，绝不中断整体。
+    client 参数注入 httpx.Client（测试用 MockTransport）；缺省时自建。
+    未显式传入的配置项经 config.resolve_llm 解析（本机设置 > 环境变量）。
+    任何一批失败（网络/HTTP/解析）都计入 failed_batches 并继续，绝不中断。
     """
-    resolved_key = api_key or os.environ.get("TOOLSCOPE_LLM_API_KEY") or ""
+    resolved = config.resolve_llm()
+    resolved_key = api_key or resolved["api_key"] or ""
     if not resolved_key.strip():
         raise MissingApiKeyError(_CONFIG_GUIDANCE)
-    base = base_url or os.environ.get("TOOLSCOPE_LLM_BASE_URL") or DEFAULT_BASE_URL
-    mdl = model or os.environ.get("TOOLSCOPE_LLM_MODEL") or DEFAULT_MODEL
+    base = base_url or resolved["base_url"]
+    mdl = model or resolved["model"]
     url = base.rstrip("/") + "/chat/completions"
 
     tools = missing_tools(conn)
@@ -145,3 +148,48 @@ def generate(
         if own_client:
             client.close()
     return {"updated": updated, "failed_batches": failed}
+
+
+def test_connection(
+    *,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    model: str | None = None,
+    timeout: float = 15.0,
+    client: httpx.Client | None = None,
+) -> tuple[bool, str]:
+    """用当前配置发一个最小请求验证连通，返回 (ok, 详情)。
+
+    供 `toolscope config test` 与设置页「测试连接」共用；
+    HTTP 2xx 即视为成功，不解析内容（各家回复格式可能有差异）。
+    """
+    resolved = config.resolve_llm()
+    key = (api_key or resolved["api_key"] or "").strip()
+    if not key:
+        return False, "未配置 API Key，无法测试"
+    base = base_url or resolved["base_url"]
+    mdl = model or resolved["model"]
+    url = base.rstrip("/") + "/chat/completions"
+    payload = {
+        "model": mdl,
+        "messages": [{"role": "user", "content": "hi"}],
+        "max_tokens": 1,
+    }
+    own_client = client is None
+    if own_client:
+        client = httpx.Client(timeout=timeout)
+    try:
+        resp = client.post(
+            url, json=payload,
+            headers={"Authorization": f"Bearer {key}"})
+    except httpx.HTTPError as e:
+        return False, f"网络错误：{e.__class__.__name__}: {e}"
+    finally:
+        if own_client:
+            client.close()
+    if resp.status_code < 400:
+        return True, f"HTTP {resp.status_code}，模型 {mdl} 连通正常"
+    detail = resp.text[:200]
+    if resp.status_code in (401, 403):
+        return False, f"HTTP {resp.status_code}：Key 无效或无权限（{detail}）"
+    return False, f"HTTP {resp.status_code}：{detail}"
