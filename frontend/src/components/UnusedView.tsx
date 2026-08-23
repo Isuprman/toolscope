@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchTools } from '../api'
 import type { Tool } from '../types'
+import { Skeleton } from './Skeleton'
 import { PAGE_SIZE, Pager, ToolTable } from './ToolTable'
-import { ToolDrawer } from './ToolDrawer'
 
-/** Unused 快捷视图：90 天未用（含从未使用）的条目。 */
-export function UnusedView() {
+/** 未使用：90 天未用（含从未使用）的清理候选，独立页签。 */
+export function UnusedView({
+  onSelect,
+}: {
+  onSelect: (tool: Tool) => void
+}) {
   const [tools, setTools] = useState<Tool[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(0)
-  const [selected, setSelected] = useState<Tool | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -39,21 +42,30 @@ export function UnusedView() {
 
   return (
     <section className="unused-view">
-      <p className="view-hint">
-        以下工具 90 天内未被使用（含从未使用），可作为卸载清理候选。
-      </p>
+      <div className="unused-head">
+        <div className="unused-count">
+          {tools === null ? '…' : tools.length}
+        </div>
+        <div>
+          <h2 className="panel-title">90 天未使用的工具</h2>
+          <p className="view-hint">
+            含从未使用的条目，可作为卸载清理候选。钩子只记录交互执行的命令，
+            被其他程序间接调用的工具不会留下记录，清理前请自行确认。
+          </p>
+        </div>
+      </div>
+
       {error && <div className="error-banner">加载失败：{error}</div>}
-      {!error && tools === null && <div className="loading">加载中…</div>}
+      {!error && tools === null && <Skeleton lines={6} />}
       {!error && tools !== null && tools.length === 0 && (
         <p className="empty-hint">没有 90 天未用的工具，一切都在活跃使用中。</p>
       )}
       {pageItems.length > 0 && (
         <>
-          <ToolTable tools={pageItems} onSelect={setSelected} />
+          <ToolTable tools={pageItems} onSelect={onSelect} />
           <Pager page={page} pageCount={pageCount} onChange={setPage} />
         </>
       )}
-      {selected && <ToolDrawer tool={selected} onClose={() => setSelected(null)} />}
     </section>
   )
 }

@@ -6,9 +6,9 @@ function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-/** 绝对时间：2026-08-22 14:30；空值显示 —。 */
+/** 绝对时间：2026-08-22 14:30；空值显示 -。 */
 export function formatTime(ts: number | null | undefined): string {
-  if (!ts) return '—'
+  if (!ts) return '-'
   const d = new Date(ts * 1000)
   return (
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +

@@ -10,9 +10,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
 
-from .. import db, query
+from .. import config, db, export, query, usage
 from ..scanner import run_scan
 
 
@@ -27,6 +28,14 @@ def dist_dir() -> Path | None:
         if c.is_dir():
             return c
     return None
+
+
+class SettingsUpdate(BaseModel):
+    """PUT /api/settings 请求体；api_key 空/缺省 = 保留既有 Key 不动。"""
+    provider: str | None = None
+    base_url: str | None = None
+    model: str | None = None
+    api_key: str | None = None
 
 
 def create_app(conn: sqlite3.Connection | None = None,
@@ -98,6 +107,68 @@ def create_app(conn: sqlite3.Connection | None = None,
     @app.get("/api/usage/log")
     def api_usage_log(limit: int = 200):
         return query.envelope(query.recent_usage_log(_conn(), limit=limit))
+
+    @app.get("/api/usage/stats")
+    def api_usage_stats():
+        """使用统计聚合：概览四数 + Top20 排行 + 30 天每日趋势。"""
+        return query.usage_stats_overview(_conn())
+
+    @app.get("/api/export")
+    def api_export():
+        """Brewfile 下载：与 CLI export 同源（generate_brewfile）。"""
+        return PlainTextResponse(
+            export.generate_brewfile(_conn()),
+            headers={"Content-Disposition": 'attachment; filename="Brewfile"'},
+        )
+
+    @app.get("/api/doctor")
+    def api_doctor():
+        from ..doctor import run_checks  # 延迟导入：doctor 反向依赖本模块的 dist_dir
+        return query.envelope([c.payload() for c in run_checks(_conn())])
+
+    @app.get("/api/hook/snippet")
+    def api_hook_snippet():
+        return {"snippet": usage.hook_snippet()}
+
+    # ---------- LLM 设置（与 CLI toolscope config 同源） ----------
+
+    @app.get("/api/settings")
+    def api_settings():
+        return config.settings_payload()
+
+    @app.get("/api/settings/providers")
+    def api_settings_providers():
+        return query.envelope(config.list_providers())
+
+    @app.put("/api/settings")
+    def api_settings_put(body: SettingsUpdate):
+        patch: dict = {}
+        if body.provider is not None:
+            provider = config.get_provider(body.provider)
+            if provider is None:
+                raise HTTPException(status_code=422,
+                                    detail=f"未知供应商：{body.provider}")
+            patch["provider"] = body.provider
+            # 切供应商时自动带出默认值，前端未显式覆盖才生效
+            if body.base_url is None:
+                patch["base_url"] = provider["base_url"]
+            if body.model is None:
+                patch["model"] = provider["default_model"]
+        if body.base_url is not None:
+            patch["base_url"] = body.base_url
+        if body.model is not None:
+            patch["model"] = body.model
+        if patch:
+            config.save_settings(patch)
+        if body.api_key:
+            config.set_api_key(body.api_key)
+        return config.settings_payload()
+
+    @app.post("/api/settings/test")
+    def api_settings_test():
+        from .. import describe as describe_mod  # 延迟导入，便于测试打桩
+        ok, detail = describe_mod.test_connection()
+        return {"ok": ok, "detail": detail}
 
     dist = dist_dir()
     if dist is None:

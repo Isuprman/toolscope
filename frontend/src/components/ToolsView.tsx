@@ -2,15 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchStats, fetchTools } from '../api'
 import { useDebouncedValue } from '../useDebouncedValue'
 import type { Tool } from '../types'
+import { Skeleton } from './Skeleton'
 import { PAGE_SIZE, Pager, ToolTable } from './ToolTable'
-import { ToolDrawer } from './ToolDrawer'
 
 /** spec 锁定的 kind 全集；tab 顺序固定，无数据的类型不显示。 */
 const KIND_ORDER = [
   'app', 'formula', 'cask', 'binary', 'npm', 'pipx', 'uv', 'cargo',
 ] as const
 
-export function ToolsView() {
+/** 工具列表：吸顶筛选栏 + 全宽表格；详情抽屉由 App 全局挂载。 */
+export function ToolsView({
+  onSelect,
+}: {
+  onSelect: (tool: Tool) => void
+}) {
   const [input, setInput] = useState('')
   const q = useDebouncedValue(input, 300) // AC：300ms 防抖后才发请求
   const [kind, setKind] = useState<string>('')
@@ -20,7 +25,6 @@ export function ToolsView() {
   const [total, setTotal] = useState(0)
   const [kindsPresent, setKindsPresent] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [selected, setSelected] = useState<Tool | null>(null)
 
   // tab 标签来自 /api/stats 的 by_kind（一次性）
   useEffect(() => {
@@ -67,7 +71,7 @@ export function ToolsView() {
         <input
           className="search"
           type="search"
-          placeholder="搜索名称 / 描述 / 能力描述…"
+          placeholder="搜索名称 / 描述 / 能力描述…（也可按 ⌘K 全局搜索）"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           aria-label="搜索工具"
@@ -88,7 +92,7 @@ export function ToolsView() {
           type="button"
           role="tab"
           aria-selected={kind === ''}
-          className={`tab${kind === '' ? ' active' : ''}`}
+          className={`kind-tab${kind === '' ? ' active' : ''}`}
           onClick={() => setKind('')}
         >
           全部
@@ -99,7 +103,7 @@ export function ToolsView() {
             type="button"
             role="tab"
             aria-selected={kind === k}
-            className={`tab${kind === k ? ' active' : ''}`}
+            className={`kind-tab${kind === k ? ' active' : ''}`}
             onClick={() => setKind(k)}
           >
             {k}
@@ -108,7 +112,7 @@ export function ToolsView() {
       </div>
 
       {error && <div className="error-banner">加载失败：{error}</div>}
-      {!error && tools === null && <div className="loading">加载中…</div>}
+      {!error && tools === null && <Skeleton lines={8} />}
       {!error && tools !== null && total === 0 && (
         <p className="empty-hint">
           {q ? `没有匹配「${q}」的工具。` : '尚无数据，请先到总览页扫描。'}
@@ -117,12 +121,10 @@ export function ToolsView() {
 
       {pageItems.length > 0 && (
         <>
-          <ToolTable tools={pageItems} onSelect={setSelected} />
+          <ToolTable tools={pageItems} onSelect={onSelect} />
           <Pager page={page} pageCount={pageCount} onChange={setPage} />
         </>
       )}
-
-      {selected && <ToolDrawer tool={selected} onClose={() => setSelected(null)} />}
     </section>
   )
 }

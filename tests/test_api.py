@@ -187,6 +187,129 @@ def test_usage_log_respects_limit(client):
     assert body["total"] == 1
 
 
+# ---------- /api/usage/stats（使用统计） ----------
+
+def test_usage_stats_overview_values_match_seed(client):
+    body = client.get("/api/usage/stats").json()
+    assert body["total_events"] == 3
+    assert body["today_events"] == 2        # ffmpeg 两次都在今天
+    assert body["active_7d"] == 1           # 近 7 天只有 ffmpeg 活跃
+    assert body["never_used"] == 1          # rg 从未使用
+
+
+def test_usage_stats_top_orders_by_count_desc(client):
+    top = client.get("/api/usage/stats").json()["top"]
+    assert [t["name"] for t in top] == ["ffmpeg", "VLC"]
+    assert top[0]["count"] == 2 and top[1]["count"] == 1
+    assert set(top[0].keys()) == {"name", "count", "last_used"}
+
+
+def test_usage_stats_trend_is_30_days_zero_filled(client):
+    trend = client.get("/api/usage/stats").json()["trend"]
+    assert len(trend) == 30
+    assert sum(t["count"] for t in trend) == 2   # VLC 90 天前，不进 30 天窗口
+    assert trend[-1]["count"] == 2               # 今天两条（升序，末日=今天）
+    assert all(set(t.keys()) == {"day", "count"} for t in trend)
+
+
+# ---------- GET /api/export ----------
+
+def test_export_returns_brewfile_attachment(client):
+    r = client.get("/api/export")
+    assert r.status_code == 200
+    assert "attachment" in r.headers["content-disposition"]
+    assert r.headers["content-type"].startswith("text/plain")
+    text = r.text
+    assert "brew bundle" in text
+    assert 'brew "ffmpeg"' in text  # 仅 homebrew 来源参与导出；VLC/rg 不在
+    assert "VLC" not in text and "rg" not in text
+
+
+# ---------- GET /api/doctor ----------
+
+def test_doctor_envelope_shape_and_database_check(client, conn):
+    from toolscope.db import record_scan_run
+    record_scan_run(conn, started_at=100.0, finished_at=200.0, counts={})
+    body = client.get("/api/doctor").json()
+    assert set(body.keys()) == {"items", "total"}
+    assert body["total"] == len(body["items"]) == 6
+    for c in body["items"]:
+        assert set(c.keys()) == {"name", "ok", "detail"}
+        assert isinstance(c["ok"], bool)
+    db_check = next(c for c in body["items"] if c["name"] == "database")
+    assert db_check["ok"] is True and "3 条" in db_check["detail"]
+
+
+# ---------- GET /api/hook/snippet ----------
+
+def test_hook_snippet_matches_usage_module(client):
+    from toolscope.usage import hook_snippet
+    body = client.get("/api/hook/snippet").json()
+    assert set(body.keys()) == {"snippet"}
+    assert body["snippet"] == hook_snippet()
+    assert "toolscope_preexec" in body["snippet"]
+
+
+# ---------- /api/settings（LLM 配置） ----------
+
+@pytest.fixture()
+def settings_client(conn, tmp_path, monkeypatch):
+    """配置端点专用：TOOLSCOPE_HOME 重定向，避免写真实 ~/.toolscope。"""
+    monkeypatch.setenv("TOOLSCOPE_HOME", str(tmp_path))
+    for var in ("TOOLSCOPE_LLM_API_KEY", "TOOLSCOPE_LLM_BASE_URL",
+                "TOOLSCOPE_LLM_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    return TestClient(create_app(conn=conn))
+
+
+def test_settings_get_defaults_and_no_key(settings_client):
+    body = settings_client.get("/api/settings").json()
+    assert body["provider"] == "deepseek"
+    assert body["model"] == "deepseek-v4-flash"
+    assert body["has_key"] is False
+    assert body["api_key_masked"] is None
+
+
+def test_settings_providers_envelope(settings_client):
+    body = settings_client.get("/api/settings/providers").json()
+    assert set(body.keys()) == {"items", "total"}
+    ids = {p["id"] for p in body["items"]}
+    assert {"deepseek", "zhipu", "moonshot", "dashscope",
+            "openai", "gemini"} <= ids
+
+
+def test_settings_put_saves_and_masks_key(settings_client, tmp_path):
+    r = settings_client.put("/api/settings", json={
+        "provider": "zhipu", "api_key": "sk-secret998877"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["provider"] == "zhipu"
+    assert body["model"] == "glm-5.3"  # 切供应商自动带出默认模型
+    assert body["api_key_masked"] == "sk-sec…8877"
+    assert "sk-secret998877" not in r.text  # 全量 Key 绝不出现在响应里
+    assert (tmp_path / "credentials").exists()
+
+
+def test_settings_put_keeps_key_when_blank(settings_client):
+    settings_client.put("/api/settings", json={"api_key": "sk-abcdef123456"})
+    body = settings_client.put("/api/settings", json={"model": "glm-5.2"}).json()
+    assert body["has_key"] is True
+    assert body["model"] == "glm-5.2"
+
+
+def test_settings_put_unknown_provider_is_422(settings_client):
+    r = settings_client.put("/api/settings", json={"provider": "no-such"})
+    assert r.status_code == 422
+
+
+def test_settings_test_delegates_to_describe(settings_client, monkeypatch):
+    import toolscope.describe as describe_mod
+    monkeypatch.setattr(describe_mod, "test_connection",
+                        lambda: (True, "ok-detail"))
+    body = settings_client.post("/api/settings/test").json()
+    assert body == {"ok": True, "detail": "ok-detail"}
+
+
 # ---------- 根路径与静态托管 ----------
 
 def test_root_without_dist_returns_hint_json_not_404(monkeypatch):
